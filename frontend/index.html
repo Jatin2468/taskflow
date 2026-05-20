@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow — Project Management</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3347;
+      --accent: #6366f1;
+      --accent-hover: #4f52d9;
+      --accent-light: rgba(99,102,241,0.15);
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+    /* AUTH */
+    #auth-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+    .auth-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 40px; width: 100%; max-width: 420px; }
+    .auth-logo { font-size: 26px; font-weight: 800; color: var(--accent); margin-bottom: 6px; }
+    .auth-sub { color: var(--muted); font-size: 14px; margin-bottom: 32px; }
+    .auth-tabs { display: flex; gap: 8px; margin-bottom: 28px; }
+    .tab-btn { flex: 1; padding: 10px; border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: var(--radius); cursor: pointer; font-size: 14px; font-weight: 600; transition: all .2s; }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* FORMS */
+    .form-group { margin-bottom: 18px; }
+    label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    input, select, textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 11px 14px; color: var(--text); font-size: 14px; outline: none; transition: border-color .2s; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 80px; }
+    select option { background: var(--surface2); }
+
+    /* BUTTONS */
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: var(--radius); border: none; cursor: pointer; font-size: 14px; font-weight: 600; transition: all .2s; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-danger { background: rgba(239,68,68,0.15); color: var(--danger); border: 1px solid rgba(239,68,68,0.3); }
+    .btn-danger:hover { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 6px 12px; font-size: 13px; }
+    .btn-full { width: 100%; justify-content: center; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* APP LAYOUT */
+    #app { display: none; }
+    .sidebar { position: fixed; left: 0; top: 0; width: 240px; height: 100vh; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 100; }
+    .sidebar-logo { padding: 24px 20px 20px; font-size: 20px; font-weight: 800; color: var(--accent); border-bottom: 1px solid var(--border); }
+    .sidebar-nav { flex: 1; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+    .nav-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius); color: var(--muted); text-decoration: none; cursor: pointer; font-size: 14px; font-weight: 500; transition: all .2s; border: none; background: none; width: 100%; text-align: left; }
+    .nav-item:hover, .nav-item.active { background: var(--accent-light); color: var(--accent); }
+    .nav-icon { font-size: 18px; width: 22px; text-align: center; }
+    .sidebar-user { padding: 16px; border-top: 1px solid var(--border); }
+    .user-info { display: flex; align-items: center; gap: 10px; }
+    .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0; }
+    .user-name { font-size: 14px; font-weight: 600; }
+    .user-role { font-size: 12px; color: var(--muted); }
+    .role-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; background: var(--accent-light); color: var(--accent); text-transform: uppercase; }
+
+    .main { margin-left: 240px; padding: 32px; min-height: 100vh; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* PAGE HEADERS */
+    .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; flex-wrap: gap; }
+    .page-title { font-size: 24px; font-weight: 800; }
+    .page-sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+    /* STATS */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .stat-value { font-size: 32px; font-weight: 800; margin-bottom: 4px; }
+    .stat-label { font-size: 13px; color: var(--muted); }
+
+    /* CARDS GRID */
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; transition: border-color .2s; }
+    .card:hover { border-color: var(--accent); }
+    .card-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+    .card-desc { font-size: 13px; color: var(--muted); margin-bottom: 16px; line-height: 1.5; }
+    .card-meta { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); }
+    .card-actions { display: flex; gap: 8px; margin-top: 16px; }
+
+    /* STATUS BADGES */
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+    .badge-todo { background: rgba(100,116,139,0.2); color: var(--muted); }
+    .badge-progress { background: rgba(245,158,11,0.2); color: var(--warning); }
+    .badge-done { background: rgba(34,197,94,0.2); color: var(--success); }
+    .badge-active { background: rgba(99,102,241,0.2); color: var(--accent); }
+    .badge-completed { background: rgba(34,197,94,0.2); color: var(--success); }
+    .badge-archived { background: rgba(100,116,139,0.2); color: var(--muted); }
+    .badge-high { background: rgba(239,68,68,0.2); color: var(--danger); }
+    .badge-medium { background: rgba(245,158,11,0.2); color: var(--warning); }
+    .badge-low { background: rgba(34,197,94,0.2); color: var(--success); }
+    .badge-overdue { background: rgba(239,68,68,0.2); color: var(--danger); }
+
+    /* TASKS TABLE */
+    .tasks-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 12px; }
+    .tasks-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .tasks-filters select { width: auto; padding: 8px 12px; font-size: 13px; }
+    .tasks-list { display: flex; flex-direction: column; gap: 10px; }
+    .task-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: flex; align-items: flex-start; gap: 14px; transition: border-color .2s; }
+    .task-item:hover { border-color: var(--accent); }
+    .task-check { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; flex-shrink: 0; margin-top: 2px; display: flex; align-items: center; justify-content: center; transition: all .2s; }
+    .task-check.done { background: var(--success); border-color: var(--success); color: #fff; }
+    .task-body { flex: 1; min-width: 0; }
+    .task-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .task-title.done { text-decoration: line-through; color: var(--muted); }
+    .task-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+    .task-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+    /* MODAL */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 1000; align-items: center; justify-content: center; padding: 20px; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+    .modal-title { font-size: 18px; font-weight: 700; }
+    .modal-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 4px; border-radius: 6px; }
+    .modal-close:hover { color: var(--text); }
+    .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+
+    /* MEMBERS */
+    .member-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .member-item:last-child { border-bottom: none; }
+
+    /* EMPTY */
+    .empty-state { text-align: center; padding: 60px 20px; }
+    .empty-icon { font-size: 48px; margin-bottom: 16px; }
+    .empty-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .empty-sub { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+
+    /* ALERT */
+    .alert { padding: 12px 16px; border-radius: var(--radius); font-size: 14px; margin-bottom: 16px; }
+    .alert-error { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.3); color: #fca5a5; }
+    .alert-success { background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.3); color: #86efac; }
+
+    /* PROJECT DETAIL */
+    .back-btn { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; cursor: pointer; margin-bottom: 20px; border: none; background: none; padding: 0; }
+    .back-btn:hover { color: var(--accent); }
+    .kanban { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .kanban-col { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    .kanban-col-header { font-size: 13px; font-weight: 700; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .kanban-tasks { display: flex; flex-direction: column; gap: 10px; min-height: 80px; }
+    .kanban-task { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; cursor: pointer; transition: border-color .2s; }
+    .kanban-task:hover { border-color: var(--accent); }
+    .kanban-task-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+    .kanban-task-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    /* LOADER */
+    .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin .6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); transition: transform .3s; }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; padding: 16px; }
+      .kanban { grid-template-columns: 1fr; }
+    }
+    .hamburger { display: none; position: fixed; top: 16px; left: 16px; z-index: 200; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px; cursor: pointer; }
+    @media (max-width: 768px) { .hamburger { display: flex; } }
+
+    .section-title { font-size: 16px; font-weight: 700; margin: 24px 0 14px; }
+    .divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+    .project-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+    .project-tab { padding: 10px 16px; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; transition: all .2s; }
+    .project-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  </style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">⚡ TaskFlow</div>
+    <div class="auth-sub">Project management, simplified</div>
+    <div class="auth-tabs">
+      <button class="tab-btn active" onclick="switchTab('login')">Login</button>
+      <button class="tab-btn" onclick="switchTab('signup')">Sign Up</button>
+    </div>
+    <div id="auth-alert"></div>
+
+    <!-- Login Form -->
+    <div id="login-form">
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="you@example.com" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="••••••••" />
+      </div>
+      <button class="btn btn-primary btn-full" onclick="login()">Login</button>
+    </div>
+
+    <!-- Signup Form -->
+    <div id="signup-form" style="display:none">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="signup-name" placeholder="John Doe" />
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="signup-email" placeholder="you@example.com" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="signup-password" placeholder="Min 6 characters" />
+      </div>
+      <div class="form-group">
+        <label>Role</label>
+        <select id="signup-role">
+          <option value="member">Member</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="signup()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <button class="hamburger" onclick="toggleSidebar()">☰</button>
+
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-logo">⚡ TaskFlow</div>
+    <nav class="sidebar-nav">
+      <button class="nav-item active" onclick="showPage('dashboard')" id="nav-dashboard">
+        <span class="nav-icon">📊</span> Dashboard
+      </button>
+      <button class="nav-item" onclick="showPage('projects')" id="nav-projects">
+        <span class="nav-icon">📁</span> Projects
+      </button>
+      <button class="nav-item" onclick="showPage('mytasks')" id="nav-mytasks">
+        <span class="nav-icon">✅</span> My Tasks
+      </button>
+      <button class="nav-item" onclick="showPage('users')" id="nav-users" style="display:none">
+        <span class="nav-icon">👥</span> Users
+      </button>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar"></div>
+        <div>
+          <div class="user-name" id="user-name-display"></div>
+          <div class="role-badge" id="user-role-display"></div>
+        </div>
+      </div>
+      <button class="btn btn-secondary btn-sm btn-full" style="margin-top:12px" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <main class="main">
+    <!-- DASHBOARD PAGE -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Dashboard</div>
+          <div class="page-sub">Welcome back, <span id="dash-name"></span>!</div>
+        </div>
+      </div>
+      <div class="stats-grid" id="stats-grid"></div>
+      <div class="section-title">Recent Tasks</div>
+      <div id="recent-tasks"></div>
+    </div>
+
+    <!-- PROJECTS PAGE -->
+    <div class="page" id="page-projects">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Projects</div>
+          <div class="page-sub">Manage your projects and teams</div>
+        </div>
+        <button class="btn btn-primary" onclick="openModal('project-modal')">+ New Project</button>
+      </div>
+      <div class="cards-grid" id="projects-grid"></div>
+    </div>
+
+    <!-- PROJECT DETAIL PAGE -->
+    <div class="page" id="page-project-detail">
+      <button class="back-btn" onclick="showPage('projects')">← Back to Projects</button>
+      <div class="page-header">
+        <div>
+          <div class="page-title" id="detail-project-name"></div>
+          <div class="page-sub" id="detail-project-desc"></div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-secondary" onclick="openAddMemberModal()">+ Member</button>
+          <button class="btn btn-primary" onclick="openTaskModal()">+ Task</button>
+        </div>
+      </div>
+      <div class="project-tabs">
+        <div class="project-tab active" onclick="switchProjectTab('board')">Board</div>
+        <div class="project-tab" onclick="switchProjectTab('list')">Task List</div>
+        <div class="project-tab" onclick="switchProjectTab('members')">Members</div>
+      </div>
+      <!-- Board view -->
+      <div id="project-board">
+        <div class="kanban">
+          <div class="kanban-col">
+            <div class="kanban-col-header" style="color:var(--muted)">📋 To Do</div>
+            <div class="kanban-tasks" id="kanban-todo"></div>
+          </div>
+          <div class="kanban-col">
+            <div class="kanban-col-header" style="color:var(--warning)">⚡ In Progress</div>
+            <div class="kanban-tasks" id="kanban-inprogress"></div>
+          </div>
+          <div class="kanban-col">
+            <div class="kanban-col-header" style="color:var(--success)">✅ Done</div>
+            <div class="kanban-tasks" id="kanban-done"></div>
+          </div>
+        </div>
+      </div>
+      <!-- List view -->
+      <div id="project-list" style="display:none">
+        <div class="tasks-list" id="detail-tasks-list"></div>
+      </div>
+      <!-- Members view -->
+      <div id="project-members-tab" style="display:none">
+        <div id="members-list"></div>
+      </div>
+    </div>
+
+    <!-- MY TASKS PAGE -->
+    <div class="page" id="page-mytasks">
+      <div class="page-header">
+        <div>
+          <div class="page-title">My Tasks</div>
+          <div class="page-sub">Tasks assigned to you</div>
+        </div>
+        <div class="tasks-filters">
+          <select id="mytask-status-filter" onchange="loadMyTasks()">
+            <option value="">All Status</option>
+            <option value="todo">To Do</option>
+            <option value="in_progress">In Progress</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+      </div>
+      <div class="tasks-list" id="mytasks-list"></div>
+    </div>
+
+    <!-- USERS PAGE (admin) -->
+    <div class="page" id="page-users">
+      <div class="page-header">
+        <div>
+          <div class="page-title">All Users</div>
+          <div class="page-sub">Admin: manage all registered users</div>
+        </div>
+      </div>
+      <div id="users-list"></div>
+    </div>
+  </main>
+</div>
+
+<!-- MODALS -->
+<!-- Project Modal -->
+<div class="modal-overlay" id="project-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="project-modal-title">New Project</div>
+      <button class="modal-close" onclick="closeModal('project-modal')">✕</button>
+    </div>
+    <div id="project-modal-alert"></div>
+    <div class="form-group">
+      <label>Project Name *</label>
+      <input type="text" id="project-name" placeholder="My Awesome Project" />
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <textarea id="project-desc" placeholder="What's this project about?"></textarea>
+    </div>
+    <div class="form-group" id="project-status-group" style="display:none">
+      <label>Status</label>
+      <select id="project-status">
+        <option value="active">Active</option>
+        <option value="completed">Completed</option>
+        <option value="archived">Archived</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('project-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveProject()" id="project-save-btn">Create Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- Task Modal -->
+<div class="modal-overlay" id="task-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="task-modal-title">New Task</div>
+      <button class="modal-close" onclick="closeModal('task-modal')">✕</button>
+    </div>
+    <div id="task-modal-alert"></div>
+    <div class="form-group">
+      <label>Task Title *</label>
+      <input type="text" id="task-title" placeholder="Describe the task..." />
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <textarea id="task-desc" placeholder="More details..."></textarea>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-group">
+        <label>Status</label>
+        <select id="task-status">
+          <option value="todo">To Do</option>
+          <option value="in_progress">In Progress</option>
+          <option value="done">Done</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Priority</label>
+        <select id="task-priority">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Due Date</label>
+      <input type="date" id="task-due" />
+    </div>
+    <div class="form-group">
+      <label>Assign To</label>
+      <select id="task-assignee">
+        <option value="">Unassigned</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('task-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTask()" id="task-save-btn">Create Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Member Modal -->
+<div class="modal-overlay" id="member-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Add Team Member</div>
+      <button class="modal-close" onclick="closeModal('member-modal')">✕</button>
+    </div>
+    <div id="member-modal-alert"></div>
+    <div class="form-group">
+      <label>Member Email *</label>
+      <input type="email" id="member-email" placeholder="member@example.com" />
+    </div>
+    <div class="form-group">
+      <label>Project Role</label>
+      <select id="member-role">
+        <option value="member">Member</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('member-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="addMember()">Add Member</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API = window.location.origin + '/api';
+  let token = localStorage.getItem('tf_token');
+  let currentUser = null;
+  let currentProject = null;
+  let editingProjectId = null;
+  let editingTaskId = null;
+
+  // ==================== AUTH ====================
+  function switchTab(tab) {
+    document.getElementById('login-form').style.display = tab === 'login' ? 'block' : 'none';
+    document.getElementById('signup-form').style.display = tab === 'signup' ? 'block' : 'none';
+    document.querySelectorAll('.tab-btn').forEach((b, i) => {
+      b.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'signup'));
+    });
+  }
+
+  async function login() {
+    const email = document.getElementById('login-email').value.trim();
+    const password = document.getElementById('login-password').value;
+    if (!email || !password) return showAuthAlert('Please fill in all fields');
+    const res = await api('POST', '/auth/login', { email, password }, false);
+    if (res.token) { token = res.token; localStorage.setItem('tf_token', token); initApp(res.user); }
+    else showAuthAlert(res.error || 'Login failed');
+  }
+
+  async function signup() {
+    const name = document.getElementById('signup-name').value.trim();
+    const email = document.getElementById('signup-email').value.trim();
+    const password = document.getElementById('signup-password').value;
+    const role = document.getElementById('signup-role').value;
+    if (!name || !email || !password) return showAuthAlert('Please fill in all fields');
+    const res = await api('POST', '/auth/signup', { name, email, password, role }, false);
+    if (res.token) { token = res.token; localStorage.setItem('tf_token', token); initApp(res.user); }
+    else showAuthAlert(res.errors?.[0]?.msg || res.error || 'Signup failed');
+  }
+
+  function logout() {
+    token = null; currentUser = null;
+    localStorage.removeItem('tf_token');
+    document.getElementById('auth-screen').style.display = 'flex';
+    document.getElementById('app').style.display = 'none';
+  }
+
+  function showAuthAlert(msg) {
+    document.getElementById('auth-alert').innerHTML = `<div class="alert alert-error">${msg}</div>`;
+    setTimeout(() => document.getElementById('auth-alert').innerHTML = '', 4000);
+  }
+
+  // ==================== API ====================
+  async function api(method, path, body = null, auth = true) {
+    const opts = { method, headers: { 'Content-Type': 'application/json' } };
+    if (auth && token) opts.headers['Authorization'] = `Bearer ${token}`;
+    if (body) opts.body = JSON.stringify(body);
+    try {
+      const res = await fetch(API + path, opts);
+      return await res.json();
+    } catch (e) {
+      return { error: 'Network error. Check connection.' };
+    }
+  }
+
+  // ==================== APP INIT ====================
+  async function initApp(user) {
+    currentUser = user;
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    document.getElementById('user-avatar').textContent = user.name[0].toUpperCase();
+    document.getElementById('user-name-display').textContent = user.name;
+    document.getElementById('user-role-display').textContent = user.role;
+    document.getElementById('dash-name').textContent = user.name.split(' ')[0];
+    if (user.role === 'admin') document.getElementById('nav-users').style.display = 'flex';
+    loadDashboard();
+  }
+
+  window.onload = async () => {
+    if (token) {
+      const res = await api('GET', '/auth/me');
+      if (res.user) initApp(res.user);
+      else { localStorage.removeItem('tf_token'); token = null; }
+    }
+  };
+
+  // ==================== NAVIGATION ====================
+  function showPage(page) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-' + page)?.classList.add('active');
+    document.getElementById('nav-' + page)?.classList.add('active');
+    document.getElementById('sidebar').classList.remove('open');
+
+    if (page === 'dashboard') loadDashboard();
+    else if (page === 'projects') loadProjects();
+    else if (page === 'mytasks') loadMyTasks();
+    else if (page === 'users') loadUsers();
+  }
+
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+  }
+
+  // ==================== DASHBOARD ====================
+  async function loadDashboard() {
+    const data = await api('GET', '/dashboard');
+    if (data.error) return;
+    const s = data.stats;
+    const stats = [
+      { label: 'Projects', value: s.projects, color: '#6366f1' },
+      { label: 'Total Tasks', value: s.totalTasks, color: '#e2e8f0' },
+      { label: 'In Progress', value: s.inProgressTasks, color: '#f59e0b' },
+      { label: 'Completed', value: s.doneTasks, color: '#22c55e' },
+      { label: 'Overdue', value: s.overdueTasks, color: '#ef4444' },
+    ];
+    document.getElementById('stats-grid').innerHTML = stats.map(s => `
+      <div class="stat-card">
+        <div class="stat-value" style="color:${s.color}">${s.value}</div>
+        <div class="stat-label">${s.label}</div>
+      </div>`).join('');
+
+    const container = document.getElementById('recent-tasks');
+    if (!data.recentTasks.length) {
+      container.innerHTML = `<div style="color:var(--muted);font-size:14px">No recent tasks yet.</div>`;
+      return;
+    }
+    container.innerHTML = `<div class="tasks-list">${data.recentTasks.map(t => taskItemHTML(t, true)).join('')}</div>`;
+  }
+
+  // ==================== PROJECTS ====================
+  async function loadProjects() {
+    const projects = await api('GET', '/projects');
+    const grid = document.getElementById('projects-grid');
+    if (!Array.isArray(projects) || projects.length === 0) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+        <div class="empty-icon">📁</div>
+        <div class="empty-title">No projects yet</div>
+        <div class="empty-sub">Create your first project to get started</div>
+        <button class="btn btn-primary" onclick="openModal('project-modal')">+ New Project</button>
+      </div>`;
+      return;
+    }
+    grid.innerHTML = projects.map(p => `
+      <div class="card" onclick="openProject(${p.id})">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <span class="badge badge-${p.status}">${p.status}</span>
+          <span style="font-size:12px;color:var(--muted)">${p.task_count || 0} tasks</span>
+        </div>
+        <div class="card-title">${escHtml(p.name)}</div>
+        <div class="card-desc">${escHtml(p.description || 'No description')}</div>
+        <div class="card-meta">
+          <span>👤 ${escHtml(p.owner_name)}</span>
+          <span>👥 ${p.member_count || 0} members</span>
+        </div>
+        <div class="card-actions" onclick="event.stopPropagation()">
+          <button class="btn btn-secondary btn-sm" onclick="openProject(${p.id})">Open</button>
+          <button class="btn btn-secondary btn-sm" onclick="editProject(${p.id}, event)">Edit</button>
+          ${currentUser.role === 'admin' ? `<button class="btn btn-danger btn-sm" onclick="deleteProject(${p.id}, event)">Delete</button>` : ''}
+        </div>
+      </div>`).join('');
+  }
+
+  async function openProject(id) {
+    const project = await api('GET', `/projects/${id}`);
+    if (project.error) return alert(project.error);
+    currentProject = project;
+    document.getElementById('detail-project-name').textContent = project.name;
+    document.getElementById('detail-project-desc').textContent = project.description || '';
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-project-detail').classList.add('active');
+    switchProjectTab('board');
+  }
+
+  function switchProjectTab(tab) {
+    document.querySelectorAll('.project-tab').forEach((t, i) => {
+      t.classList.toggle('active', ['board', 'list', 'members'][i] === tab);
+    });
+    document.getElementById('project-board').style.display = tab === 'board' ? 'block' : 'none';
+    document.getElementById('project-list').style.display = tab === 'list' ? 'block' : 'none';
+    document.getElementById('project-members-tab').style.display = tab === 'members' ? 'block' : 'none';
+
+    if (tab === 'board' || tab === 'list') loadProjectTasks();
+    if (tab === 'members') renderMembers();
+  }
+
+  async function loadProjectTasks() {
+    const tasks = await api('GET', `/projects/${currentProject.id}/tasks`);
+    if (!Array.isArray(tasks)) return;
+
+    // Board
+    const todo = tasks.filter(t => t.status === 'todo');
+    const inProgress = tasks.filter(t => t.status === 'in_progress');
+    const done = tasks.filter(t => t.status === 'done');
+
+    const kanbanCard = t => `
+      <div class="kanban-task" onclick="openTaskEdit(${JSON.stringify(t).replace(/"/g, '&quot;')})">
+        <div class="kanban-task-title">${escHtml(t.title)}</div>
+        <div class="kanban-task-meta">
+          <span class="badge badge-${t.priority}">${t.priority}</span>
+          ${t.assignee_name ? `<span style="font-size:11px;color:var(--muted)">👤 ${escHtml(t.assignee_name)}</span>` : ''}
+          ${t.due_date ? `<span style="font-size:11px;color:${isOverdue(t) ? 'var(--danger)' : 'var(--muted)'}">📅 ${t.due_date}</span>` : ''}
+        </div>
+      </div>`;
+
+    document.getElementById('kanban-todo').innerHTML = todo.length ? todo.map(kanbanCard).join('') : '<div style="color:var(--muted);font-size:13px;text-align:center;padding:20px">No tasks</div>';
+    document.getElementById('kanban-inprogress').innerHTML = inProgress.length ? inProgress.map(kanbanCard).join('') : '<div style="color:var(--muted);font-size:13px;text-align:center;padding:20px">No tasks</div>';
+    document.getElementById('kanban-done').innerHTML = done.length ? done.map(kanbanCard).join('') : '<div style="color:var(--muted);font-size:13px;text-align:center;padding:20px">No tasks</div>';
+
+    // List
+    document.getElementById('detail-tasks-list').innerHTML = tasks.length
+      ? tasks.map(t => taskItemHTML(t, false)).join('')
+      : '<div class="empty-state"><div class="empty-icon">✅</div><div class="empty-title">No tasks yet</div></div>';
+  }
+
+  function renderMembers() {
+    const members = currentProject.members || [];
+    document.getElementById('members-list').innerHTML = members.length
+      ? `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px">
+          ${members.map(m => `
+            <div class="member-item">
+              <div class="avatar" style="background:${stringToColor(m.name)}">${m.name[0].toUpperCase()}</div>
+              <div style="flex:1">
+                <div style="font-weight:600;font-size:14px">${escHtml(m.name)}</div>
+                <div style="color:var(--muted);font-size:12px">${escHtml(m.email)}</div>
+              </div>
+              <span class="role-badge">${m.project_role}</span>
+              ${currentUser.role === 'admin' && m.id !== currentUser.id ? `
+                <button class="btn btn-danger btn-sm" onclick="removeMember(${m.id})">Remove</button>` : ''}
+            </div>`).join('')}
+        </div>`
+      : '<div style="color:var(--muted);font-size:14px">No members yet</div>';
+  }
+
+  async function removeMember(userId) {
+    if (!confirm('Remove this member?')) return;
+    const res = await api('DELETE', `/projects/${currentProject.id}/members/${userId}`);
+    if (res.message) {
+      currentProject.members = currentProject.members.filter(m => m.id !== userId);
+      renderMembers();
+    } else alert(res.error || 'Failed to remove member');
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  function openTaskModal(task = null) {
+    editingTaskId = task ? task.id : null;
+    document.getElementById('task-modal-title').textContent = task ? 'Edit Task' : 'New Task';
+    document.getElementById('task-save-btn').textContent = task ? 'Save Changes' : 'Create Task';
+    document.getElementById('task-title').value = task?.title || '';
+    document.getElementById('task-desc').value = task?.description || '';
+    document.getElementById('task-status').value = task?.status || 'todo';
+    document.getElementById('task-priority').value = task?.priority || 'medium';
+    document.getElementById('task-due').value = task?.due_date || '';
+    document.getElementById('task-modal-alert').innerHTML = '';
+
+    // Populate assignees from project members
+    const assigneeSelect = document.getElementById('task-assignee');
+    const members = currentProject?.members || [];
+    assigneeSelect.innerHTML = '<option value="">Unassigned</option>' +
+      members.map(m => `<option value="${m.id}" ${task?.assigned_to === m.id ? 'selected' : ''}>${escHtml(m.name)}</option>`).join('');
+
+    openModal('task-modal');
+  }
+
+  function openTaskEdit(task) { openTaskModal(task); }
+
+  async function saveTask() {
+    const title = document.getElementById('task-title').value.trim();
+    if (!title) return showModalAlert('task-modal-alert', 'Task title is required');
+    const body = {
+      title,
+      description: document.getElementById('task-desc').value.trim(),
+      status: document.getElementById('task-status').value,
+      priority: document.getElementById('task-priority').value,
+      due_date: document.getElementById('task-due').value || undefined,
+      assigned_to: document.getElementById('task-assignee').value || undefined
+    };
+
+    const btn = document.getElementById('task-save-btn');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+
+    let res;
+    if (editingTaskId) {
+      res = await api('PUT', `/projects/${currentProject.id}/tasks/${editingTaskId}`, body);
+    } else {
+      res = await api('POST', `/projects/${currentProject.id}/tasks`, body);
+    }
+
+    btn.disabled = false; btn.textContent = editingTaskId ? 'Save Changes' : 'Create Task';
+
+    if (res.id) { closeModal('task-modal'); loadProjectTasks(); }
+    else showModalAlert('task-modal-alert', res.errors?.[0]?.msg || res.error || 'Failed to save task');
+  }
+
+  async function deleteTask(projectId, taskId, reload) {
+    if (!confirm('Delete this task?')) return;
+    const res = await api('DELETE', `/projects/${projectId}/tasks/${taskId}`);
+    if (res.message) reload === 'mytasks' ? loadMyTasks() : loadProjectTasks();
+    else alert(res.error || 'Failed to delete task');
+  }
+
+  async function toggleTaskDone(projectId, taskId, currentStatus, reload) {
+    const newStatus = currentStatus === 'done' ? 'todo' : 'done';
+    await api('PUT', `/projects/${projectId}/tasks/${taskId}`, { status: newStatus });
+    reload === 'mytasks' ? loadMyTasks() : loadProjectTasks();
+  }
+
+  function openAddMemberModal() {
+    document.getElementById('member-email').value = '';
+    document.getElementById('member-modal-alert').innerHTML = '';
+    openModal('member-modal');
+  }
+
+  async function addMember() {
+    const email = document.getElementById('member-email').value.trim();
+    if (!email) return showModalAlert('member-modal-alert', 'Email is required');
+    const role = document.getElementById('member-role').value;
+    const res = await api('POST', `/projects/${currentProject.id}/members`, { email, role });
+    if (res.message) {
+      closeModal('member-modal');
+      const updated = await api('GET', `/projects/${currentProject.id}`);
+      if (!updated.error) { currentProject = updated; renderMembers(); }
+    } else showModalAlert('member-modal-alert', res.error || 'Failed to add member');
+  }
+
+  function editProject(id, e) {
+    e.stopPropagation();
+    // find project data from existing grid — fetch separately
+    api('GET', `/projects/${id}`).then(p => {
+      if (p.error) return;
+      editingProjectId = id;
+      document.getElementById('project-modal-title').textContent = 'Edit Project';
+      document.getElementById('project-save-btn').textContent = 'Save Changes';
+      document.getElementById('project-name').value = p.name;
+      document.getElementById('project-desc').value = p.description || '';
+      document.getElementById('project-status').value = p.status;
+      document.getElementById('project-status-group').style.display = 'block';
+      document.getElementById('project-modal-alert').innerHTML = '';
+      openModal('project-modal');
+    });
+  }
+
+  async function deleteProject(id, e) {
+    e.stopPropagation();
+    if (!confirm('Delete this project and all its tasks?')) return;
+    const res = await api('DELETE', `/projects/${id}`);
+    if (res.message) loadProjects();
+    else alert(res.error || 'Failed to delete');
+  }
+
+  async function saveProject() {
+    const name = document.getElementById('project-name').value.trim();
+    if (!name) return showModalAlert('project-modal-alert', 'Project name is required');
+    const body = { name, description: document.getElementById('project-desc').value.trim() };
+    if (editingProjectId) body.status = document.getElementById('project-status').value;
+
+    const btn = document.getElementById('project-save-btn');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+
+    let res;
+    if (editingProjectId) res = await api('PUT', `/projects/${editingProjectId}`, body);
+    else res = await api('POST', '/projects', body);
+
+    btn.disabled = false; btn.textContent = editingProjectId ? 'Save Changes' : 'Create Project';
+
+    if (res.id || res.name) {
+      closeModal('project-modal');
+      editingProjectId = null;
+      document.getElementById('project-status-group').style.display = 'none';
+      loadProjects();
+    } else showModalAlert('project-modal-alert', res.errors?.[0]?.msg || res.error || 'Failed to save');
+  }
+
+  // Reset modal when opening fresh
+  const origOpenModal = openModal;
+
+  // ==================== MY TASKS ====================
+  async function loadMyTasks() {
+    const status = document.getElementById('mytask-status-filter').value;
+    // Get all projects, then tasks assigned to me
+    const projects = await api('GET', '/projects');
+    if (!Array.isArray(projects)) return;
+
+    let allTasks = [];
+    for (const p of projects) {
+      const params = status ? `?status=${status}&assigned_to=${currentUser.id}` : `?assigned_to=${currentUser.id}`;
+      const tasks = await api('GET', `/projects/${p.id}/tasks${params}`);
+      if (Array.isArray(tasks)) {
+        tasks.forEach(t => { t._project_name = p.name; t._project_id = p.id; });
+        allTasks = allTasks.concat(tasks);
+      }
+    }
+
+    const container = document.getElementById('mytasks-list');
+    if (!allTasks.length) {
+      container.innerHTML = `<div class="empty-state">
+        <div class="empty-icon">✅</div>
+        <div class="empty-title">No tasks assigned to you</div>
+        <div class="empty-sub">Ask your team to assign tasks to you</div>
+      </div>`;
+      return;
+    }
+    container.innerHTML = allTasks.map(t => taskItemHTML(t, true, 'mytasks')).join('');
+  }
+
+  // ==================== USERS ====================
+  async function loadUsers() {
+    const users = await api('GET', '/users');
+    if (!Array.isArray(users)) return;
+    document.getElementById('users-list').innerHTML = `
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden">
+        <table style="width:100%;border-collapse:collapse">
+          <thead>
+            <tr style="background:var(--surface2)">
+              <th style="padding:12px 16px;text-align:left;font-size:13px;color:var(--muted)">Name</th>
+              <th style="padding:12px 16px;text-align:left;font-size:13px;color:var(--muted)">Email</th>
+              <th style="padding:12px 16px;text-align:left;font-size:13px;color:var(--muted)">Role</th>
+              <th style="padding:12px 16px;text-align:left;font-size:13px;color:var(--muted)">Joined</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${users.map(u => `
+              <tr style="border-top:1px solid var(--border)">
+                <td style="padding:12px 16px;font-size:14px;font-weight:600">${escHtml(u.name)}</td>
+                <td style="padding:12px 16px;font-size:14px;color:var(--muted)">${escHtml(u.email)}</td>
+                <td style="padding:12px 16px"><span class="role-badge">${u.role}</span></td>
+                <td style="padding:12px 16px;font-size:13px;color:var(--muted)">${u.created_at?.split('T')[0] || ''}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  // ==================== HELPERS ====================
+  function taskItemHTML(t, showProject, reload = 'project') {
+    const done = t.status === 'done';
+    const overdue = isOverdue(t);
+    return `
+      <div class="task-item">
+        <div class="task-check ${done ? 'done' : ''}" onclick="toggleTaskDone(${t.project_id || t._project_id}, ${t.id}, '${t.status}', '${reload}')">
+          ${done ? '✓' : ''}
+        </div>
+        <div class="task-body">
+          <div class="task-title ${done ? 'done' : ''}">${escHtml(t.title)}</div>
+          <div class="task-meta">
+            ${showProject && (t.project_name || t._project_name) ? `<span>📁 ${escHtml(t.project_name || t._project_name)}</span>` : ''}
+            <span class="badge badge-${t.priority}">${t.priority}</span>
+            <span class="badge badge-${t.status === 'in_progress' ? 'progress' : t.status}">${t.status.replace('_', ' ')}</span>
+            ${t.assignee_name ? `<span>👤 ${escHtml(t.assignee_name)}</span>` : ''}
+            ${t.due_date ? `<span class="${overdue ? 'badge badge-overdue' : ''}">📅 ${t.due_date}</span>` : ''}
+          </div>
+        </div>
+        <div class="task-actions">
+          <button class="btn btn-secondary btn-sm" onclick="openTaskEdit(${JSON.stringify(t).replace(/"/g, '&quot;')})">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteTask(${t.project_id || t._project_id}, ${t.id}, '${reload}')">×</button>
+        </div>
+      </div>`;
+  }
+
+  function isOverdue(t) {
+    return t.due_date && t.status !== 'done' && new Date(t.due_date) < new Date();
+  }
+
+  function showModalAlert(id, msg) {
+    document.getElementById(id).innerHTML = `<div class="alert alert-error">${msg}</div>`;
+    setTimeout(() => document.getElementById(id).innerHTML = '', 4000);
+  }
+
+  function escHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function stringToColor(str) {
+    let hash = 0;
+    for (let c of str) hash = c.charCodeAt(0) + ((hash << 5) - hash);
+    return `hsl(${hash % 360}, 60%, 45%)`;
+  }
+
+  // Reset project modal on open
+  document.getElementById('project-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal('project-modal');
+  });
+  document.getElementById('task-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal('task-modal');
+  });
+  document.getElementById('member-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal('member-modal');
+  });
+
+  // Open new project: reset state
+  document.querySelector('[onclick="openModal(\'project-modal\')"]')?.addEventListener('click', () => {
+    editingProjectId = null;
+    document.getElementById('project-modal-title').textContent = 'New Project';
+    document.getElementById('project-save-btn').textContent = 'Create Project';
+    document.getElementById('project-name').value = '';
+    document.getElementById('project-desc').value = '';
+    document.getElementById('project-status-group').style.display = 'none';
+    document.getElementById('project-modal-alert').innerHTML = '';
+  });
+
+  // Handle Enter key on auth
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      if (document.getElementById('login-form').style.display !== 'none' &&
+          document.getElementById('auth-screen').style.display !== 'none') login();
+    }
+  });
+</script>
+</body>
+</html>
